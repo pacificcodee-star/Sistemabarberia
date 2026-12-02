@@ -199,7 +199,7 @@ class SurveySystemTest extends TestCase
         $this->assertSame(1, ConsentRecord::where('purpose', 'publicacion_resena')->where('subject_type', 'review')->count());
 
         $this->get(route('public.reviews'))->assertSee('Excelente corte, muy buena atención de Carlos.')->assertSee('Ana G.')->assertDontSee('Ana Gómez')->assertSee('Servicio verificado');
-        $this->get('/')->assertSee('Excelente corte, muy buena atención de Carlos.');
+        $this->get('/inicio')->assertSee('Excelente corte, muy buena atención de Carlos.');
     }
 
     public function test_anonymous_publication_hides_the_name(): void
@@ -223,7 +223,7 @@ class SurveySystemTest extends TestCase
     // 7. Sin opiniones → la sección no se renderiza.
     public function test_without_reviews_the_public_section_is_not_rendered(): void
     {
-        $this->get('/')->assertOk()->assertDontSee('cx-proof', false);
+        $this->get('/inicio')->assertOk()->assertDontSee('cx-proof', false);
         $this->get(route('public.reviews'))->assertDontSee('class="rv-score"', false);
     }
 
@@ -527,7 +527,7 @@ class SurveySystemTest extends TestCase
         $this->assertTrue(Review::first()->approved);
         // La opinión respondida por WhatsApp sale en la página (inicio y /resenas) como servicio verificado.
         $this->get(route('public.reviews'))->assertSee('Muy buen servicio, volveré.')->assertSee('Servicio verificado');
-        $this->get('/')->assertSee('Muy buen servicio, volveré.');
+        $this->get('/inicio')->assertSee('Muy buen servicio, volveré.');
 
         // La web muestra la misma encuesta ya respondida.
         $this->getJson($this->url($appointment, 'survey.state'))->assertJson(['status' => 'completada']);

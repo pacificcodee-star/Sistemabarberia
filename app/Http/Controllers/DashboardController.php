@@ -17,6 +17,10 @@ class DashboardController extends Controller
     public function index(Request $request)
     {
         $user = $request->user();
+        if ($user->isRoot()) {
+            return redirect()->route('root.dashboard');
+        }
+
         $isAdmin = $user->isAdmin();
         $today = now()->toDateString();
 

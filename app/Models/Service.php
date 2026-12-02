@@ -2,12 +2,16 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToBusiness;
+
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
 class Service extends Model
 {
+    use BelongsToBusiness;
+
     /** Categorías disponibles para la carta pública (clave => etiqueta). */
     public const CATEGORIES = [
         'corte' => 'Cortes',

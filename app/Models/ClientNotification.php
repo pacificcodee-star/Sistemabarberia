@@ -2,11 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToBusiness;
+
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 
 class ClientNotification extends Model
 {
+    use BelongsToBusiness;
+
     public const PENDING = 'pendiente';
     public const SENDING = 'enviando';
     public const SENT = 'enviada';

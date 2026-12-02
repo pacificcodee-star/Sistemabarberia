@@ -49,19 +49,19 @@ class SiteLaunchTest extends TestCase
     {
         // Sin analítica no hay nada que aceptar: el aviso flotante de cookies no aparece.
         config(['web.ga4_id' => null]);
-        $this->get('/')->assertDontSee('id="cookieBanner"', false)->assertSee('const GA4 = null', false);
+        $this->get('/inicio')->assertDontSee('id="cookieBanner"', false)->assertSee('const GA4 = null', false);
 
         config(['web.ga4_id' => 'G-TEST123']);
-        $this->get('/')->assertSee('const GA4 = "G-TEST123"', false)
+        $this->get('/inicio')->assertSee('const GA4 = "G-TEST123"', false)
             ->assertSee('id="cookieBanner"', false)
             ->assertSee('data-cookie-choice="accepted"', false);
         // El script de Google no va en el HTML: se inserta solo tras aceptar.
-        $this->get('/')->assertDontSee('<script async src="https://www.googletagmanager.com', false);
+        $this->get('/inicio')->assertDontSee('<script async src="https://www.googletagmanager.com', false);
     }
 
     public function test_seo_basics(): void
     {
-        $home = $this->get('/')->assertOk();
+        $home = $this->get('/inicio')->assertOk();
         $home->assertSee('<meta name="robots" content="index, follow">', false)
             ->assertSee('og:image" content="'.asset('images/og-image.jpg'), false)
             ->assertSee('"@type":"HairSalon"', false)

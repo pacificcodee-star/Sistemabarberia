@@ -49,7 +49,7 @@ class BarberCutsTest extends TestCase
 
         // Aparecen en su perfil público y en el inicio.
         $this->get('/barberos')->assertOk()->assertSee($cuts[0]['url'], false);
-        $this->get('/')->assertOk()->assertSee($cuts[0]['url'], false)->assertSee('Nuestros trabajos');
+        $this->get('/inicio')->assertOk()->assertSee($cuts[0]['url'], false)->assertSee('Nuestros trabajos');
 
         // Quitar una foto desde el formulario.
         $this->actingAs($admin)->put(route('barbers.update', $barber), $this->barberPayload($barber, [

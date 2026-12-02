@@ -7,7 +7,9 @@ use App\Models\ConsentRecord;
 use App\Models\GuestCredential;
 use App\Models\GuestVisitor;
 use App\Models\Turn;
+use App\Models\WhatsAppConversation;
 use App\Services\WhatsAppService;
+use App\Support\BusinessContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cookie;
@@ -73,10 +75,6 @@ class ClientServiceAccess
             self::insertLegacyGrant($token, $subject);
         }
 
-        if ($visitor->phone === null && $subject->client_phone_normalized !== null) {
-            $visitor->forceFill(['phone' => $subject->client_phone_normalized])->saveQuietly();
-        }
-
         $phone = self::whatsappPhone($request);
         if ($phone !== null && $subject->guest_visitor_id === $visitor->id
             && app(WhatsAppService::class)->normalizePhone((string) $subject->client_phone) === $phone
@@ -84,7 +82,30 @@ class ClientServiceAccess
             $subject->forceFill(['history_whatsapp_phone' => $phone])->saveQuietly();
         }
 
+        // Al reservar con el mismo celular ya verificado por WhatsApp, este dispositivo hereda
+        // también las reservas y ventas anteriores de ese número, sin formulario de búsqueda.
+        self::adoptVerifiedBooking($request, $subject);
+
         self::bind($request, $visitor, $token);
+    }
+
+    /**
+     * Vincula una reserva y todo su historial del mismo celular con una identidad WhatsApp
+     * comprobada. Solo se llama después de recibir un mensaje desde ese número o de seguir el
+     * enlace de verificación; teclear un celular en la web nunca basta.
+     */
+    public static function linkVerifiedPhone(Appointment|Turn $subject, string $verifiedPhone): void
+    {
+        $last10 = GuestVisitor::normalizePhone($verifiedPhone);
+        $subjectPhone = GuestVisitor::normalizePhone(
+            $subject->client_phone_normalized ?: (string) $subject->client_phone
+        );
+        if ($last10 === null || $subjectPhone !== $last10 || ! preg_match('/^[1-9][0-9]{6,14}$/D', $last10)) {
+            return;
+        }
+
+        $international = app(WhatsAppService::class)->normalizePhone($last10);
+        self::markPhoneHistory($international, $last10, $subject->guest_visitor_id);
     }
 
     public static function whatsappPhone(Request $request): ?string
@@ -92,6 +113,123 @@ class ClientServiceAccess
         self::visitor($request);
 
         return $request->attributes->get('guest_credential')?->whatsapp_phone;
+    }
+
+    /**
+     * Celulares que este dispositivo puede consultar sin volver a verificar: el que se usó al reservar
+     * y el que se confirmó por WhatsApp. Se comparan solo por los últimos 10 dígitos.
+     *
+     * @return array<int, string>
+     */
+    public static function knownPhones(Request $request): array
+    {
+        self::visitor($request);
+        $visitor = $request->attributes->get('guest_visitor');
+        if (! $visitor instanceof GuestVisitor) {
+            return [];
+        }
+
+        $phones = [];
+        foreach ([$visitor->phone, $visitor->verified_phone, self::whatsappPhone($request)] as $phone) {
+            $normalized = GuestVisitor::normalizePhone($phone);
+            if ($normalized !== null && preg_match('/^[1-9][0-9]{6,14}$/D', $normalized)) {
+                $phones[] = $normalized;
+            }
+        }
+
+        return array_values(array_unique($phones));
+    }
+
+    /** La reserva recién creada activa la adopción cuando el celular ya tiene evidencia de WhatsApp. */
+    private static function adoptVerifiedBooking(Request $request, Appointment|Turn $subject): void
+    {
+        $last10 = GuestVisitor::normalizePhone(
+            $subject->client_phone_normalized ?: (string) $subject->client_phone
+        );
+        if ($last10 === null || ! preg_match('/^[1-9][0-9]{6,14}$/D', $last10)) {
+            return;
+        }
+
+        $verifiedPhone = self::whatsappPhone($request);
+        if ($verifiedPhone === null && $subject->history_whatsapp_phone !== null
+            && GuestVisitor::normalizePhone((string) $subject->history_whatsapp_phone) === $last10) {
+            $verifiedPhone = (string) $subject->history_whatsapp_phone;
+        }
+
+        if ($verifiedPhone === null && self::hasVerifiedWhatsAppHistory($last10)) {
+            $verifiedPhone = app(WhatsAppService::class)->normalizePhone($last10);
+        }
+
+        if ($verifiedPhone !== null && GuestVisitor::normalizePhone($verifiedPhone) === $last10) {
+            $international = app(WhatsAppService::class)->normalizePhone($verifiedPhone);
+            self::markPhoneHistory($international, $last10, $subject->guest_visitor_id);
+
+            $credential = $request->attributes->get('guest_credential');
+            if ($credential instanceof GuestCredential
+                && in_array($credential->whatsapp_phone, [null, $international], true)) {
+                $credential->forceFill(['whatsapp_phone' => $international])->saveQuietly();
+            }
+        }
+    }
+
+    /**
+     * Un celular solo es de confianza si escribió a WhatsApp o si alguna reserva suya ya fue
+     * confirmada desde WhatsApp. El nombre visible del contacto nunca se usa como identidad.
+     */
+    private static function hasVerifiedWhatsAppHistory(string $last10): bool
+    {
+        $whatsApp = app(WhatsAppService::class);
+        $international = $whatsApp->normalizePhone($last10);
+        $candidates = array_values(array_unique([$international, '+'.$international, $last10]));
+
+        if (WhatsAppConversation::query()->whereIn('phone', $candidates)
+            ->whereHas('messages', fn ($query) => $query->where('direction', 'in'))->exists()) {
+            return true;
+        }
+
+        foreach ([Appointment::query(), Turn::query()] as $reservations) {
+            if ($reservations->where('client_phone_normalized', $last10)
+                ->whereNotNull('history_whatsapp_phone')->exists()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Marca como verificadas solo las reservas del celular que ya prueban identidad WhatsApp o
+     * que pertenecen al dispositivo. Una reserva ajena escrita a mano nunca se adopta.
+     */
+    private static function markPhoneHistory(string $international, string $last10, ?int $visitorId): void
+    {
+        DB::transaction(function () use ($international, $last10, $visitorId): void {
+            foreach ([Appointment::query(), Turn::query()] as $reservations) {
+                $subjectType = $reservations->getModel()->getMorphClass();
+                $reservations->where('client_phone_normalized', $last10)
+                    ->where(function ($query) use ($international, $visitorId, $subjectType): void {
+                        $query->where('history_whatsapp_phone', $international)
+                            ->orWhere(function ($verified) use ($subjectType): void {
+                                $verified->whereNull('history_whatsapp_phone')
+                                    ->whereIn('id', ConsentRecord::query()->select('subject_id')
+                                        ->where('subject_type', $subjectType)
+                                        ->where('purpose', 'tratamiento_reserva')
+                                        ->where('channel', 'whatsapp_bot'));
+                            });
+                        if ($visitorId !== null) {
+                            $query->orWhere('guest_visitor_id', $visitorId);
+                        }
+                    })
+                    ->update(['history_whatsapp_phone' => $international]);
+            }
+
+            if ($visitorId !== null) {
+                $visitor = GuestVisitor::find($visitorId);
+                if ($visitor) {
+                    $visitor->forceFill(['phone' => $last10])->saveQuietly();
+                }
+            }
+        });
     }
 
     /** Solo se invoca después de comprobar el número con un mensaje entrante de WhatsApp. */
@@ -102,22 +240,19 @@ class ClientServiceAccess
         $token = self::newToken();
         [$visitor, $credential] = DB::transaction(function () use ($known, $oldToken, $token, $phone) {
             $visitor = $known ?? GuestVisitor::create(['last_seen_at' => now()]);
-            $whatsApp = app(WhatsAppService::class);
-            foreach ([$visitor->appointments(), $visitor->turns()] as $reservations) {
-                $reservations->whereNull('history_whatsapp_phone')
-                    ->where('client_phone_normalized', GuestVisitor::normalizePhone($phone))
-                    ->eachById(function (Appointment|Turn $subject) use ($whatsApp, $phone) {
-                        if ($whatsApp->normalizePhone((string) $subject->client_phone) === $phone) {
-                            $subject->forceFill(['history_whatsapp_phone' => $phone])->saveQuietly();
-                        }
-                    });
+            $last10 = GuestVisitor::normalizePhone($phone);
+            if ($last10 !== null) {
+                self::markPhoneHistory(app(WhatsAppService::class)->normalizePhone($last10), $last10, $visitor->id);
             }
 
             if ($oldToken !== null) {
-                $grants = DB::table('client_service_accesses')->where('device_hash', hash('sha256', $oldToken))
+                $businessId = BusinessContext::idOrFail();
+                $grants = DB::table('client_service_accesses')->where('business_id', $businessId)
+                    ->where('device_hash', hash('sha256', $oldToken))
                     ->get(['appointment_id', 'turn_id']);
                 foreach ($grants as $grant) {
                     DB::table('client_service_accesses')->insertOrIgnore([
+                        'business_id' => $businessId,
                         'device_hash' => hash('sha256', $token),
                         'appointment_id' => $grant->appointment_id,
                         'turn_id' => $grant->turn_id,
@@ -204,7 +339,8 @@ class ClientServiceAccess
     {
         $visitor = GuestVisitor::create(['last_seen_at' => now()]);
         $token = self::newToken();
-        self::rememberCredential($token, $visitor);
+        $credential = self::rememberCredential($token, $visitor);
+        $request->attributes->set('guest_credential', $credential);
         self::issueCookie($request, $token);
 
         return self::bind($request, $visitor, $token);
@@ -275,10 +411,11 @@ class ClientServiceAccess
     private static function adoptLegacyDevice(string $token): ?GuestVisitor
     {
         $hash = hash('sha256', $token);
-        $appointmentIds = DB::table('client_service_accesses')->where('device_hash', $hash)
-            ->whereNotNull('appointment_id')->pluck('appointment_id');
-        $turnIds = DB::table('client_service_accesses')->where('device_hash', $hash)
-            ->whereNotNull('turn_id')->pluck('turn_id');
+        $businessId = BusinessContext::idOrFail();
+        $appointmentIds = DB::table('client_service_accesses')->where('business_id', $businessId)
+            ->where('device_hash', $hash)->whereNotNull('appointment_id')->pluck('appointment_id');
+        $turnIds = DB::table('client_service_accesses')->where('business_id', $businessId)
+            ->where('device_hash', $hash)->whereNotNull('turn_id')->pluck('turn_id');
 
         if ($appointmentIds->isEmpty() && $turnIds->isEmpty()) {
             return null;
@@ -311,6 +448,7 @@ class ClientServiceAccess
     private static function insertLegacyGrant(string $token, Appointment|Turn $subject): void
     {
         DB::table('client_service_accesses')->insertOrIgnore([
+            'business_id' => BusinessContext::idOrFail(),
             'device_hash' => hash('sha256', $token),
             $subject instanceof Turn ? 'turn_id' : 'appointment_id' => $subject->id,
         ]);
@@ -324,6 +462,7 @@ class ClientServiceAccess
         }
 
         return DB::table('client_service_accesses')
+            ->where('business_id', BusinessContext::idOrFail())
             ->where('device_hash', hash('sha256', $token))
             ->whereNotNull($column.'_id')
             ->pluck($column.'_id');

@@ -95,7 +95,7 @@ class BotCitaTurnoTest extends TestCase
             ->assertSee('Confirmada')->assertDontSee('data-action="confirmar"', false);
 
         $this->flushSession();
-        $this->get('/?source=pwa')->assertSee('Mis servicios');
+        $this->get('/inicio?source=pwa')->assertSee('Mis servicios');
         $this->get('/mis-servicios')->assertSee('Ana desde la PWA')->assertSee('Confirmada');
 
         $this->travelTo(Carbon::parse('2026-11-19 10:31:00'));
@@ -127,7 +127,7 @@ class BotCitaTurnoTest extends TestCase
         $legacy = Appointment::create($past + ['client_name' => 'Cita antigua del bot', 'appointment_time' => '10:00']);
         ConsentRecord::grant($legacy, 'tratamiento_reserva', 'whatsapp_bot');
         Appointment::create($past + ['client_name' => 'Cita ajena sin vincular', 'appointment_time' => '11:00']);
-        $this->get('/')->assertDontSee('historial-whatsapp', false);
+        $this->get('/inicio')->assertDontSee('historial-whatsapp', false);
         $this->get('/mis-servicios')->assertDontSee('Cita antigua del bot')->assertSee('Reserva de la PWA')
             ->assertDontSee('Abrir WhatsApp')->assertDontSee('Actualizar mi historial')
             ->assertDontSee('Envía el mensaje preparado')->assertDontSee('Vincular historial de WhatsApp');

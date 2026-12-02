@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToBusiness;
+
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Support\Str;
@@ -13,6 +15,8 @@ use Throwable;
  */
 class ConsentRecord extends Model
 {
+    use BelongsToBusiness;
+
     /** Textos exactos que acepta el titular en cada finalidad (su versión es la fecha de la política). */
     public const PURPOSES = [
         'tratamiento_reserva' => 'Tratamiento de mis datos (nombre, teléfono, correo y notas) para agendar, confirmar, recordar y gestionar mi cita o turno, según la política de privacidad.',

@@ -2,11 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToBusiness;
+
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class FeaturedCut extends Model
 {
+    use BelongsToBusiness;
+
     public const MAX = 100;
 
     public const GALLERY_FIELDS = ['gallery_1_path', 'gallery_2_path', 'gallery_3_path'];

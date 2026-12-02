@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToBusiness;
+
 use App\Support\WhatsAppLid;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
@@ -10,6 +12,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /** Conversación de WhatsApp con un cliente (una por identidad estable). */
 class WhatsAppConversation extends Model
 {
+    use BelongsToBusiness;
+
     /** Laravel pluralizaría "WhatsAppConversation" como whats_app_conversations. */
     protected $table = 'whatsapp_conversations';
 

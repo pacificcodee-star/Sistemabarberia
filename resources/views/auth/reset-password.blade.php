@@ -3,7 +3,7 @@
 @section('title', 'Nueva contraseña')
 
 @section('card')
-            <h2>Crea tu contraseña nueva</h2>
+            <h2 data-enter>Crea tu contraseña nueva</h2>
             <p class="lead-copy">Mínimo 10 caracteres, con letras y números. Al guardarla se cierran las sesiones abiertas de tu cuenta.</p>
 
             @if($errors->any())
@@ -27,6 +27,6 @@
                     <label class="form-label" for="password_confirmation">Repite la contraseña</label>
                     <input type="password" class="form-control" id="password_confirmation" name="password_confirmation" required minlength="10" autocomplete="new-password">
                 </div>
-                <button type="submit" class="btn btn-gold btn-lg w-100">Guardar contraseña <i class="bi bi-check2" aria-hidden="true"></i></button>
+                <button type="submit" class="login-btn">Guardar contraseña <i class="bi bi-check2" aria-hidden="true"></i></button>
             </form>
 @endsection

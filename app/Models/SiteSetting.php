@@ -2,10 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToBusiness;
+
 use Illuminate\Database\Eloquent\Model;
 
 class SiteSetting extends Model
 {
+    use BelongsToBusiness;
+
     protected $fillable = ['data'];
 
     /** Datos del negocio que el admin puede cambiar en "Configuración del negocio". El resto de textos vive en config/sitio.php. */
@@ -49,20 +53,27 @@ class SiteSetting extends Model
         ]);
     }
 
-    /** Se lee una sola vez por petición; al guardar cambios se descarta la copia. */
+    /** Se lee una sola vez por petición y por negocio; al guardar cambios se descarta la copia. */
     protected static function booted(): void
     {
-        static::saved(fn () => app()->forgetInstance('site-settings.data'));
-        static::deleted(fn () => app()->forgetInstance('site-settings.data'));
+        $forget = fn () => app()->forgetInstance(self::cacheKey());
+        static::saved($forget);
+        static::deleted($forget);
+    }
+
+    private static function cacheKey(): string
+    {
+        return 'site-settings.data.'.(\App\Support\BusinessContext::id() ?? 'root');
     }
 
     public static function currentData(): array
     {
-        if (app()->bound('site-settings.data')) {
-            return app('site-settings.data');
+        $key = self::cacheKey();
+        if (app()->bound($key)) {
+            return app($key);
         }
         $data = static::computeCurrentData();
-        app()->instance('site-settings.data', $data);
+        app()->instance($key, $data);
 
         return $data;
     }
@@ -82,6 +93,8 @@ class SiteSetting extends Model
         $saved = static::query()->first()?->data ?? [];
         // Del panel solo se toman los datos del negocio y las imágenes; los textos salen siempre del código.
         $fromPanel = array_filter($saved, fn ($value, $key) => in_array($key, self::BUSINESS_KEYS, true) || str_ends_with((string) $key, '_path'), ARRAY_FILTER_USE_BOTH);
+        // Los datos registrados por el root aplican a este negocio aunque aún no guarde configuración en el panel.
+        $fromBusiness = \App\Support\BusinessContext::current()?->businessOnlyData() ?? [];
 
         // Compatibilidad: si antes se guardó el horario por grupos (lun-vie / sáb / dom), se reparte por día.
         foreach (['mon', 'tue', 'wed', 'thu', 'fri'] as $day) {
@@ -96,7 +109,7 @@ class SiteSetting extends Model
             $fromPanel['hours_sun'] = $saved['sunday_hours'];
         }
 
-        return array_merge(static::defaults(), $fromPanel);
+        return array_merge(static::defaults(), $fromBusiness, $fromPanel);
     }
 
     /** ¿El texto del horario indica que ese día no se abre? (vacío o contiene "cerrad"). */

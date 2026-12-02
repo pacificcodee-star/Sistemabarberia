@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Auth\TenantUserProvider;
 use App\Models\Appointment;
 use App\Models\SiteSetting;
 use App\Models\Turn;
@@ -19,6 +20,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        \Illuminate\Support\Facades\Auth::provider('tenant-eloquent', fn ($app, array $config) => new TenantUserProvider($app['hash'], $config['model']));
+
         // Una sola instancia por petición: así los avisos guardados se envían juntos al final (flush).
         $this->app->singleton(\App\Services\PushSender::class);
         $this->app->singleton(\App\Services\ClientNotifier::class);
@@ -29,6 +32,15 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // En colas, programador y seeders no hay petición HTTP: el negocio por defecto es el contexto.
+        if ($this->app->runningInConsole()) {
+            try {
+                \App\Support\BusinessContext::set(\App\Support\BusinessContext::resolveDefault());
+            } catch (\Throwable) {
+                // Durante la primera migración la tabla de negocios todavía no existe.
+            }
+        }
+
         // El panel usa Bootstrap: evita el paginador Tailwind predeterminado, sus flechas enormes
         // sin estilos y el resumen de resultados en inglés.
         Paginator::defaultView('pagination::bootstrap-5');

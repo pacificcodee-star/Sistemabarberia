@@ -6,8 +6,9 @@
 @php
     $user = auth()->user();
     $isAdmin = $user->isAdmin();
-    $showAppointments = $isAdmin || $user->attention_mode === 'citas';
-    $showTurns = $isAdmin || $user->attention_mode === 'llegada';
+    $hasModule = fn (string $module): bool => \App\Support\BusinessModules::has($module);
+    $showAppointments = $hasModule('reservas') && ($isAdmin || $user->attention_mode === 'citas');
+    $showTurns = $hasModule('reservas') && ($isAdmin || $user->attention_mode === 'llegada');
 @endphp
 
 <div class="sidebar-overlay" data-sidebar-overlay aria-hidden="true"></div>
@@ -52,41 +53,71 @@
                 </x-sidebar.section>
             @endif
 
-            <x-sidebar.section title="Ventas" tone="emerald">
-                <x-sidebar.item route="sales.index" active="sales.*" icon="bi bi-receipt" label="Ventas y servicios" />
-                @if($isAdmin)
-                    <x-sidebar.item route="pos.index" active="pos.*" icon="bi bi-shop" label="Venta POS" />
-                    <x-sidebar.item route="invoices.index" active="invoices.*" icon="bi bi-file-earmark-text" label="Comprobantes" />
-                @endif
-                <x-sidebar.item route="cash.index" active="cash.*" icon="bi bi-safe2" label="Caja" />
-            </x-sidebar.section>
+            @if($hasModule('ventas'))
+                <x-sidebar.section title="Ventas" tone="emerald">
+                    <x-sidebar.item route="sales.index" active="sales.*" icon="bi bi-receipt" label="Ventas y servicios" />
+                    @if($isAdmin && $hasModule('inventario'))
+                        <x-sidebar.item route="pos.index" active="pos.*" icon="bi bi-shop" label="Venta POS" />
+                    @endif
+                    @if($isAdmin && $hasModule('reportes'))
+                        <x-sidebar.item route="invoices.index" active="invoices.*" icon="bi bi-file-earmark-text" label="Comprobantes" />
+                    @endif
+                    <x-sidebar.item route="cash.index" active="cash.*" icon="bi bi-safe2" label="Caja" />
+                </x-sidebar.section>
+            @endif
 
             @if($isAdmin)
-                <x-sidebar.section title="Catálogo" tone="amber">
-                    <x-sidebar.item route="services.index" active="services.*" icon="bi bi-scissors" label="Servicios" />
-                    <x-sidebar.item route="supplies.index" active="supplies.*" icon="bi bi-box-seam" label="Insumos" />
-                </x-sidebar.section>
+                @if($hasModule('catalogo') || $hasModule('inventario'))
+                    <x-sidebar.section title="Catálogo" tone="amber">
+                        @if($hasModule('catalogo'))
+                            <x-sidebar.item route="services.index" active="services.*" icon="bi bi-scissors" label="Servicios" />
+                        @endif
+                        @if($hasModule('inventario'))
+                            <x-sidebar.item route="supplies.index" active="supplies.*" icon="bi bi-box-seam" label="Insumos" />
+                        @endif
+                    </x-sidebar.section>
+                @endif
 
-                <x-sidebar.section title="Personal" tone="violet">
-                    <x-sidebar.item route="barbers.index" active="barbers.*" icon="bi bi-people" label="Barberos" />
-                    <x-sidebar.item route="availability.index" active="availability.*" icon="bi bi-calendar2-x" label="Disponibilidad" />
-                    <x-sidebar.item route="commissions.index" active="commissions.*" icon="bi bi-wallet2" label="Nómina" />
-                </x-sidebar.section>
+                @if($hasModule('barberos'))
+                    <x-sidebar.section title="Personal" tone="violet">
+                        <x-sidebar.item route="barbers.index" active="barbers.*" icon="bi bi-people" label="Barberos" />
+                        @if($hasModule('reservas'))
+                            <x-sidebar.item route="availability.index" active="availability.*" icon="bi bi-calendar2-x" label="Disponibilidad" />
+                        @endif
+                        @if($hasModule('finanzas'))
+                            <x-sidebar.item route="commissions.index" active="commissions.*" icon="bi bi-wallet2" label="Nómina" />
+                        @endif
+                    </x-sidebar.section>
+                @endif
 
-                <x-sidebar.section title="Clientes" tone="rose">
-                    <x-sidebar.item route="surveys.index" active="surveys.*" icon="bi bi-star-half" label="Satisfacción y opiniones" />
-                </x-sidebar.section>
+                @if($hasModule('encuestas'))
+                    <x-sidebar.section title="Clientes" tone="rose">
+                        <x-sidebar.item route="surveys.index" active="surveys.*" icon="bi bi-star-half" label="Satisfacción y opiniones" />
+                    </x-sidebar.section>
+                @endif
 
-                <x-sidebar.section title="Finanzas y reportes" tone="teal">
-                    <x-sidebar.item route="expenses.index" active="expenses.*" icon="bi bi-cash-stack" label="Gastos" />
-                    <x-sidebar.item route="reports.index" active="reports.*" icon="bi bi-bar-chart-line" label="Informes" />
-                </x-sidebar.section>
+                @if($hasModule('finanzas') || $hasModule('reportes'))
+                    <x-sidebar.section title="Finanzas y reportes" tone="teal">
+                        @if($hasModule('finanzas'))
+                            <x-sidebar.item route="expenses.index" active="expenses.*" icon="bi bi-cash-stack" label="Gastos" />
+                        @endif
+                        @if($hasModule('reportes'))
+                            <x-sidebar.item route="reports.index" active="reports.*" icon="bi bi-bar-chart-line" label="Informes" />
+                        @endif
+                    </x-sidebar.section>
+                @endif
 
-                <x-sidebar.section title="Configuración" tone="slate">
-                    @php($waUnread = \App\Models\WhatsAppConversation::unreadTotal())
-                    <x-sidebar.item route="whatsapp.index" active="whatsapp.*" icon="bi bi-whatsapp" label="WhatsApp" :badge="$waUnread ?: null" />
-                    <x-sidebar.item route="site-settings.edit" active="site-settings.*" icon="bi bi-gear" label="Configuración del negocio" />
-                </x-sidebar.section>
+                @if($hasModule('whatsapp') || $hasModule('catalogo'))
+                    <x-sidebar.section title="Configuración" tone="slate">
+                        @if($hasModule('whatsapp'))
+                            @php($waUnread = \App\Models\WhatsAppConversation::unreadTotal())
+                            <x-sidebar.item route="whatsapp.index" active="whatsapp.*" icon="bi bi-whatsapp" label="WhatsApp" :badge="$waUnread ?: null" />
+                        @endif
+                        @if($hasModule('catalogo'))
+                            <x-sidebar.item route="site-settings.edit" active="site-settings.*" icon="bi bi-gear" label="Configuración del negocio" />
+                        @endif
+                    </x-sidebar.section>
+                @endif
             @endif
         </ul>
     </div>

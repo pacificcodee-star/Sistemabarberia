@@ -2,12 +2,16 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToBusiness;
+
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** Entrega de un insumo a un barbero. "amount" es lo que se le descuenta de sus comisiones. */
 class SupplyDelivery extends Model
 {
+    use BelongsToBusiness;
+
     protected $fillable = [
         'barber_id', 'supply_id', 'supply_name', 'quantity', 'unit_cost',
         'percentage', 'amount', 'delivered_at', 'notes', 'registered_by',

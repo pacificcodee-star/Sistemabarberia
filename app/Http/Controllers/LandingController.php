@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\FeaturedCut;
 use App\Models\HomeSlide;
+use App\Models\MembershipPlan;
 use App\Models\Review;
 use App\Models\Service;
 use App\Models\SiteSetting;
@@ -14,6 +15,90 @@ use Illuminate\Support\Str;
 
 class LandingController extends Controller
 {
+    /** Portada de Turniqo: presenta el sistema; cada negocio vive en su propio sub-enlace. */
+    public function promo()
+    {
+        return view('pacificode.landing', $this->promoData('inicio'));
+    }
+
+    /** Cada módulo de la promo vive en su propia pestaña con URL propia. */
+    public function promoTab(string $tab)
+    {
+        if (! array_key_exists($tab, $this->promoTabs())) {
+            abort(404);
+        }
+
+        return view('pacificode.landing', $this->promoData($tab));
+    }
+
+    /** @return array<string, array{label: string, url: string}> */
+    private function promoTabs(): array
+    {
+        return [
+            'inicio' => ['label' => 'Inicio', 'url' => route('pacificode.promo')],
+            'servicios' => ['label' => 'Módulos', 'url' => route('pacificode.promo.tab', 'servicios')],
+            'membresias' => ['label' => 'Membresías', 'url' => route('pacificode.promo.tab', 'membresias')],
+            'mision-vision' => ['label' => 'Misión y visión', 'url' => route('pacificode.promo.tab', 'mision-vision')],
+            'contacto' => ['label' => 'Contacto', 'url' => route('pacificode.promo.tab', 'contacto')],
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function promoData(string $activeTab): array
+    {
+        $support = (array) config('business.support', []);
+        $platform = (array) config('business.platform', []);
+        $whatsapp = preg_replace('/\D+/', '', (string) ($support['whatsapp'] ?? ''));
+        $systemName = (string) ($platform['name'] ?? 'Turniqo');
+        $provider = (string) ($support['company'] ?? $systemName);
+        $tabs = $this->promoTabs();
+
+        $plans = Schema::hasTable('membership_plans')
+            ? MembershipPlan::query()->where('is_active', true)->orderBy('sort_order')->orderBy('name')->get()
+            : collect();
+        $modulesCatalog = (array) config('business.modules', []);
+
+        $schemaJson = json_encode([
+            '@context' => 'https://schema.org',
+            '@graph' => [
+                [
+                    '@type' => 'Organization',
+                    'name' => $provider,
+                    'url' => route('pacificode.promo'),
+                    'email' => $support['email'] ?? null,
+                    'telephone' => $support['whatsapp_label'] ?? null,
+                ],
+                [
+                    '@type' => 'SoftwareApplication',
+                    'name' => $systemName,
+                    'applicationCategory' => 'BusinessApplication',
+                    'operatingSystem' => 'Web',
+                    'description' => 'Sistema de gestión para barberías: citas, turnos, ventas e historial de clientes.',
+                    'url' => route('pacificode.promo'),
+                    'provider' => ['@type' => 'Organization', 'name' => $provider],
+                ],
+            ],
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+
+        return [
+            'support' => $support,
+            'provider' => $provider,
+            'platform' => $platform,
+            'systemName' => $systemName,
+            'queryTypes' => (array) ($support['query_types'] ?? []),
+            'whatsappUrl' => $whatsapp !== ''
+                ? 'https://wa.me/'.$whatsapp.'?text='.rawurlencode('Hola, quiero información sobre '.$systemName.' para mi barbería.')
+                : null,
+            'schemaJson' => $schemaJson,
+            'plans' => $plans,
+            'modulesCatalog' => $modulesCatalog,
+            'activeTab' => $activeTab,
+            'tabLinks' => $tabs,
+            'tabLabels' => array_map(fn (array $tab) => $tab['label'], $tabs),
+            'canonicalUrl' => $tabs[$activeTab]['url'],
+        ];
+    }
+
     public function index()
     {
         $slides = HomeSlide::where('active', true)->orderBy('sort_order')->orderBy('id')->get();

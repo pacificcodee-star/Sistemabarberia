@@ -73,6 +73,7 @@ class SaleController extends Controller
         $data = $request->validate([
             'barber_id' => ['required', 'exists:users,id'],
             'client_name' => ['nullable', 'string', 'max:120'],
+            'client_phone' => ['nullable', 'string', 'max:30', 'regex:/^[+0-9().\s-]+$/D'],
             'payment_method' => ['required', 'in:'.implode(',', array_keys(Sale::PAYMENT_METHODS))],
             'sold_at' => ['nullable', 'date'],
             'notes' => ['nullable', 'string', 'max:500'],
@@ -127,6 +128,7 @@ class SaleController extends Controller
                 'barber_id' => $barber->id,
                 'cash_session_id' => $activeSession?->id,
                 'client_name' => $data['client_name'] ?? null,
+                'client_phone' => $data['client_phone'] ?? null,
                 'payment_method' => $data['payment_method'],
                 'total' => $total,
                 'commission_percentage' => $total > 0 ? round($commission / $total * 100, 2) : 0,

@@ -68,6 +68,8 @@ class AttendedServiceRecorder
                 'barber_id' => $barber->id,
                 'cash_session_id' => CashSession::open()->latest('opened_at')->value('id'),
                 'client_name' => $current->client_name,
+                'client_phone' => $current->client_phone,
+                'client_phone_normalized' => $current->client_phone_normalized,
                 'payment_method' => array_key_exists((string) $paymentMethod, Sale::PAYMENT_METHODS) ? $paymentMethod : 'efectivo',
                 'total' => $price,
                 'commission_percentage' => $percent,

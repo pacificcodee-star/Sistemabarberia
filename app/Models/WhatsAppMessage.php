@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToBusiness;
+
 use App\Services\WhatsApp\WhatsAppLive;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -9,6 +11,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /** Mensaje individual de una conversación de WhatsApp. */
 class WhatsAppMessage extends Model
 {
+    use BelongsToBusiness;
+
     /** Laravel pluralizaría "WhatsAppMessage" como whats_app_messages. */
     protected $table = 'whatsapp_messages';
 

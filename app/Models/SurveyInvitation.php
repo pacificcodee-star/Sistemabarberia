@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToBusiness;
+
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -10,6 +12,8 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 /** Invitación a responder la encuesta de un servicio terminado (una por cita o turno). */
 class SurveyInvitation extends Model
 {
+    use BelongsToBusiness;
+
     public const STATUSES = [
         'programada' => 'Programada',
         'enviada' => 'Enviada',

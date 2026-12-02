@@ -2,12 +2,16 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToBusiness;
+
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Sale extends Model
 {
+    use BelongsToBusiness;
+
     public const PAYMENT_METHODS = [
         'efectivo' => 'Efectivo',
         'nequi' => 'Nequi',
@@ -21,6 +25,8 @@ class Sale extends Model
         'barber_id',
         'cash_session_id',
         'client_name',
+        'client_phone',
+        'client_phone_normalized',
         'payment_method',
         'total',
         'commission_percentage',
@@ -28,6 +34,13 @@ class Sale extends Model
         'notes',
         'sold_at',
     ];
+
+    protected static function booted(): void
+    {
+        static::saving(function (self $sale): void {
+            $sale->client_phone_normalized = GuestVisitor::normalizePhone($sale->client_phone);
+        });
+    }
 
     protected function casts(): array
     {

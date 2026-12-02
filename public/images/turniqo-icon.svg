@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 320 320" role="img" aria-labelledby="title">
+  <title id="title">Turniqo</title>
+  <rect width="320" height="320" rx="72" fill="#1450FB"/>
+  <g transform="translate(20 40)" fill="none" stroke="#FFFFFF" stroke-width="26" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M24 48 H142 Q166 48 166 72 V102 Q166 126 142 126 H70 Q46 126 46 150 V174"/>
+    <path d="M46 174 V202 Q46 226 70 226 H190"/>
+    <circle cx="190" cy="226" r="14" fill="#FCE9D3" stroke="none"/>
+    <path d="M190 226 V202 Q190 178 214 178 H238"/>
+    <path d="M238 178 H266"/>
+  </g>
+</svg>

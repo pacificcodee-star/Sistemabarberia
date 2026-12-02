@@ -2,11 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToBusiness;
+
 use Illuminate\Database\Eloquent\Model;
 
 /** Pregunta del catálogo de la encuesta (editable en el panel). */
 class SurveyQuestion extends Model
 {
+    use BelongsToBusiness;
+
     public const TYPES = [
         'stars' => 'Estrellas (1 a 5)',
         'choice' => 'Opciones (una sola)',

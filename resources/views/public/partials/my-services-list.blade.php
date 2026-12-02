@@ -23,6 +23,7 @@
     @if($hasHistory)
         @include('public.partials.my-services-group', ['groupKey' => 'history-citas', 'title' => 'Citas anteriores', 'subjects' => $historyAppointments, 'history' => true])
         @include('public.partials.my-services-group', ['groupKey' => 'history-turnos', 'title' => 'Turnos anteriores', 'subjects' => $historyTurns, 'history' => true])
+        @include('public.partials.my-services-sales', ['sales' => $sales])
     @else
         <div class="service-empty-state">
             <span class="msv-empty-ico" aria-hidden="true"><i class="bi bi-clock-history"></i></span>

@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToBusiness;
+
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Log;
@@ -12,6 +14,8 @@ use Throwable;
 /** Aviso para el equipo de la barbería. Se ve en la campana del panel. */
 class StaffNotification extends Model
 {
+    use BelongsToBusiness;
+
     public const ICONS = [
         'turn_new' => 'bi-person-plus',
         'appt_new' => 'bi-calendar-plus',

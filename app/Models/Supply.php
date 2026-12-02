@@ -2,12 +2,16 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToBusiness;
+
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** Insumo del negocio que se le entrega al barbero (cuchillas, talco, toallas…). */
 class Supply extends Model
 {
+    use BelongsToBusiness;
+
     protected $fillable = ['name', 'unit', 'cost', 'default_percentage', 'notes', 'active'];
 
     protected function casts(): array

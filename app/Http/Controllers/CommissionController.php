@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\CommissionPayment;
 use App\Models\SupplyDelivery;
 use App\Models\User;
+use App\Support\BusinessContext;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 
@@ -31,8 +32,11 @@ class CommissionController extends Controller
         $totalPending = (float) $barbers->sum(fn (User $barber) => max(0, (float) ($barber->total_commission ?? 0) + (float) ($barber->total_supplies ?? 0) - (float) ($barber->total_paid ?? 0)));
 
         // Detalle por barbero: lo ganado en cada servicio (ventas antiguas: % de la venta) y los insumos entregados.
+        $businessId = BusinessContext::idOrFail();
         $earned = DB::table('sale_items')
             ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
+            ->where('sales.business_id', $businessId)
+            ->where('sale_items.business_id', $businessId)
             ->select('sales.barber_id', 'sale_items.service_name',
                 DB::raw('SUM(sale_items.quantity) as qty'),
                 DB::raw('SUM(sale_items.subtotal) as sold'),
@@ -68,7 +72,7 @@ class CommissionController extends Controller
 
         // "Todo": desde el primer servicio, insumo o pago del barbero hasta hoy (así cuadra con la tabla de Nómina).
         $firstDate = collect([
-            DB::table('sales')->where('barber_id', $barber->id)->min('sold_at'),
+            DB::table('sales')->where('business_id', BusinessContext::idOrFail())->where('barber_id', $barber->id)->min('sold_at'),
             SupplyDelivery::where('barber_id', $barber->id)->min('delivered_at'),
             CommissionPayment::where('barber_id', $barber->id)->min('paid_at'),
         ])->filter()->map(fn ($d) => \Carbon\Carbon::parse($d))->min() ?? now();
@@ -98,6 +102,8 @@ class CommissionController extends Controller
 
         $items = DB::table('sale_items')
             ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
+            ->where('sales.business_id', BusinessContext::idOrFail())
+            ->where('sale_items.business_id', BusinessContext::idOrFail())
             ->where('sales.barber_id', $barber->id)
             ->whereBetween('sales.sold_at', [$from, $to])
             ->select('sales.id as sale_id', 'sales.sold_at', 'sales.client_name', 'sale_items.service_name', 'sale_items.quantity', 'sale_items.subtotal',

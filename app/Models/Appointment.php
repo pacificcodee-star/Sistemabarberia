@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToBusiness;
+
 use App\Models\Concerns\HasClientNotifications;
 use App\Services\BusinessHours;
 use Carbon\Carbon;
@@ -16,7 +18,7 @@ use Illuminate\Validation\ValidationException;
 
 class Appointment extends Model
 {
-    use HasClientNotifications;
+    use BelongsToBusiness, HasClientNotifications;
 
     public const ATTENDANCE_STATUSES = ['presente' => 'Llegada verificada', 'ausente' => 'No llegó'];
 

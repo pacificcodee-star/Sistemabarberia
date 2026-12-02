@@ -2,11 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToBusiness;
+
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 class GuestVerificationCode extends Model
 {
+    use BelongsToBusiness;
+
     protected $fillable = [
         'phone',
         'code_hash',

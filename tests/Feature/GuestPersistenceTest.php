@@ -112,6 +112,6 @@ class GuestPersistenceTest extends TestCase
         $this->get('/mis-servicios/recuperar/codigo')->assertRedirect('/mis-servicios');
         $this->post('/mis-servicios/recuperar', ['phone' => '3001234567', 'consent' => '1'])->assertRedirect('/mis-servicios');
         $this->assertSame(0, GuestVerificationCode::count());
-        $this->get('/')->assertDontSee('Recuperar mis servicios');
+        $this->get('/inicio')->assertDontSee('Recuperar mis servicios');
     }
 }

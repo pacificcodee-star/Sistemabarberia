@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToBusiness;
+
 use App\Models\Concerns\HasClientNotifications;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -9,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class Turn extends Model
 {
-    use HasClientNotifications;
+    use BelongsToBusiness, HasClientNotifications;
 
     // 'llamado': ya se le avisó al cliente que puede pasar y corre el margen de llegada.
     public const ATTENDANCE_STATUSES = ['presente' => 'Llegada verificada', 'ausente' => 'No llegó'];

@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToBusiness;
+
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -10,6 +12,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 /** Respuesta en curso o terminada de una invitación. Guarda su propia copia de las preguntas. */
 class SurveySession extends Model
 {
+    use BelongsToBusiness;
+
     protected $fillable = ['survey_invitation_id', 'channel', 'status', 'questions', 'started_at', 'last_activity_at', 'completed_at'];
 
     protected function casts(): array

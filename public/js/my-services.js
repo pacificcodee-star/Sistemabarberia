@@ -14,7 +14,15 @@
     const message = form.querySelector('[role=status]');
     const feedback = root.querySelector('#service-feedback');
     const tabs = Array.from(root.querySelectorAll('[data-service-tab]'));
+    const TAB_KEY = 'ubmc-service-tab';
     let activeTab = tabs.find(tab => tab.getAttribute('aria-selected') === 'true')?.dataset.serviceTab || 'activos';
+    // El celular recuerda la pestaña elegida. La IP cambia (Wi-Fi, datos, otra red) y no identifica al cliente;
+    // la credencial de «Mis servicios» ya reconoce el dispositivo y aquí solo guardamos la preferencia, sin datos personales.
+    const requestedTab = new URLSearchParams(location.search).get('tab');
+    try {
+        const savedTab = localStorage.getItem(TAB_KEY);
+        if (!requestedTab && (savedTab === 'activos' || savedTab === 'historial')) activeTab = savedTab;
+    } catch {}
     let lastList = list.innerHTML.trim();
     const clockOffset = Number(root.dataset.clock) - Date.now();
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -125,6 +133,7 @@
     function showTab(name) {
         if (!tabs.some(tab => tab.dataset.serviceTab === name)) name = 'activos';
         activeTab = name;
+        try { localStorage.setItem(TAB_KEY, name); } catch {}
         tabs.forEach(tab => {
             const selected = tab.dataset.serviceTab === name;
             tab.setAttribute('aria-selected', String(selected));
@@ -148,6 +157,7 @@
             showTab(tabs[target].dataset.serviceTab);
         });
     });
+    showTab(activeTab);
 
     async function refresh(force = false) {
         if (document.hidden || (dialog.open && !force)) return;

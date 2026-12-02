@@ -4,7 +4,9 @@ namespace Tests\Feature;
 
 use App\Models\Appointment;
 use App\Models\BarberUnavailability;
+use App\Models\Sale;
 use App\Models\Service;
+use App\Models\SiteSetting;
 use App\Models\StaffNotification;
 use App\Models\Turn;
 use App\Models\User;
@@ -52,10 +54,10 @@ class MyServicesTest extends TestCase
 
     public function test_customer_manages_original_appointment_and_staff_see_each_change(): void
     {
-        $this->get('/')->assertDontSee('Mis servicios');
+        $this->get('/inicio')->assertDontSee('Mis servicios');
         $barber = $this->barber('citas');
         $appointment = $this->book($barber, 'cita');
-        $this->get('/')->assertSee('Mis servicios');
+        $this->get('/inicio')->assertSee('Mis servicios');
         $action = "/mis-servicios/cita/{$appointment->id}/";
         $this->get('/mis-servicios')->assertSee('data-action="confirmar"', false)->assertSee('Volver');
         $this->postJson($action.'confirmar')->assertOk();
@@ -224,7 +226,7 @@ class MyServicesTest extends TestCase
 
         $this->flushSession();
         $this->travel(60)->days();
-        $this->get('/?source=pwa')->assertSee('Mis servicios');
+        $this->get('/inicio?source=pwa')->assertSee('Mis servicios');
         $history = $this->get('/mis-servicios')->assertOk()
             ->assertSee('data-service-tab="historial" aria-selected="true"', false)
             ->assertSeeInOrder(['Citas anteriores', 'Atendida', 'Turnos anteriores', 'Finalizado']);
@@ -328,5 +330,67 @@ class MyServicesTest extends TestCase
         foreach ([$barber, User::factory()->create(['role' => 'admin'])] as $staff) {
             $this->actingAs($staff)->get(route('turns.index'))->assertOk()->assertSee('data-booking-region="queue"', false)->assertSee('Anulado');
         }
+    }
+
+    public function test_reservar_con_el_mismo_celular_carga_el_historial_en_otro_dispositivo(): void
+    {
+        $barber = $this->barber('citas');
+        $old = $this->book($barber, 'cita');
+        $old->update(['status' => 'atendida']);
+        ClientServiceAccess::linkVerifiedPhone($old, '573001234567');
+        $service = Service::firstOrFail();
+
+        foreach ([
+            ['(300) 123-4567', 'Corte clásico'],
+            ['+57 300 123 4567', 'Afeitado propio'],
+            ['3109998877', 'Afeitado ajeno'],
+        ] as [$phone, $serviceName]) {
+            Sale::create([
+                'barber_id' => $barber->id, 'client_name' => 'Ana', 'client_phone' => $phone,
+                'payment_method' => 'efectivo', 'total' => 18000, 'sold_at' => now(),
+            ])->items()->create(['service_id' => $service->id, 'service_name' => $serviceName,
+                'price' => 18000, 'quantity' => 1, 'subtotal' => 18000]);
+        }
+
+        // Otro dispositivo: no tiene la cookie ni la sesión de la reserva anterior.
+        $this->withCookie('mis_servicios', '');
+        $booking = $this->post('/reservar/cita', [
+            'barber_id' => $barber->id, 'service_id' => $service->id, 'client_name' => 'Ana',
+            'client_phone' => '300 123 4567', 'payment_method' => 'efectivo',
+            'appointment_date' => '2026-11-20', 'appointment_time' => '10:00',
+        ])->assertSessionHasNoErrors()->assertRedirect();
+        $this->withCookie('mis_servicios', $booking->getCookie('mis_servicios')->getValue());
+
+        $new = Appointment::latest('id')->firstOrFail();
+        $this->assertNotSame($old->guest_visitor_id, $new->guest_visitor_id);
+        $this->get('/inicio')->assertSee('Mis servicios');
+        $this->get('/mis-servicios')->assertOk()
+            ->assertSee('Citas anteriores')->assertSee('Atendida')
+            ->assertSee('Servicios adquiridos')->assertSee('Corte clásico')->assertSee('Afeitado propio')
+            ->assertDontSee('Afeitado ajeno');
+    }
+
+    public function test_reservar_con_el_celular_de_otra_persona_no_carga_su_historial(): void
+    {
+        $barber = $this->barber('citas');
+        $this->book($barber, 'cita');
+        $service = Service::firstOrFail();
+        Sale::create([
+            'barber_id' => $barber->id, 'client_name' => 'Otra persona', 'client_phone' => '3109998877',
+            'payment_method' => 'efectivo', 'total' => 30000, 'sold_at' => now(),
+        ])->items()->create(['service_id' => $service->id, 'service_name' => 'Servicio privado ajeno',
+            'price' => 30000, 'quantity' => 1, 'subtotal' => 30000]);
+
+        $this->withCookie('mis_servicios', '');
+        $booking = $this->post('/reservar/cita', [
+            'barber_id' => $barber->id, 'service_id' => $service->id, 'client_name' => 'Otro cliente',
+            'client_phone' => '310 999 8877', 'payment_method' => 'efectivo',
+            'appointment_date' => '2026-11-20', 'appointment_time' => '11:00',
+        ])->assertSessionHasNoErrors()->assertRedirect();
+        $this->withCookie('mis_servicios', $booking->getCookie('mis_servicios')->getValue());
+
+        $this->get('/mis-servicios')->assertOk()
+            ->assertDontSee('Servicio privado ajeno')->assertDontSee('Servicios adquiridos')
+            ->assertDontSee('Citas anteriores');
     }
 }

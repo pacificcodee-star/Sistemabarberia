@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\StaffNotification;
 use App\Models\Turn;
 use App\Models\User;
+use App\Support\BusinessContext;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -56,7 +57,9 @@ class TurnQueueService
         $today = ($today ?? now())->toDateString();
         $closed = 0;
 
+        $businessId = BusinessContext::idOrFail();
         $dates = DB::table('turns')
+            ->where('business_id', $businessId)
             ->whereDate('turn_date', '<', $today)
             ->whereIn('status', self::OPEN)
             ->distinct()
@@ -65,6 +68,7 @@ class TurnQueueService
         foreach ($dates as $date) {
             $day = Carbon::parse($date);
             $closed += DB::table('turns')
+                ->where('business_id', $businessId)
                 ->whereDate('turn_date', $day->toDateString())
                 ->whereIn('status', self::OPEN)
                 ->update([

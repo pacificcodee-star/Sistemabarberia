@@ -2,12 +2,16 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToBusiness;
+
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** Respuesta a una pregunta. value = null significa que el cliente la omitió. */
 class SurveyAnswer extends Model
 {
+    use BelongsToBusiness;
+
     protected $fillable = ['survey_session_id', 'question_key', 'question_text', 'type', 'value', 'value_label', 'channel', 'answered_at'];
 
     protected function casts(): array

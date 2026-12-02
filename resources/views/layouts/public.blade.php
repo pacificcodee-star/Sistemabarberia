@@ -23,7 +23,7 @@
         // Transiciones entre páginas con dirección: según el orden del menú se avanza (izquierda) o se regresa (derecha).
         // Debe ir en el <head>, antes de que la página se pinte. Los navegadores sin esta función cambian de página normalmente.
         (function () {
-            var order = ['/', '/servicios', '/barberos', '/mis-servicios', '/contacto', '/reservar'];
+            var order = ['/inicio', '/servicios', '/barberos', '/mis-servicios', '/contacto', '/reservar'];
             var place = function (url) { try { return order.indexOf((new URL(url).pathname.replace(/\/+$/, '')) || '/'); } catch (e) { return -1; } };
             if (document.documentElement.classList.contains('pt-enter')) {
                 var previous = place(document.referrer), current = place(location.href);
@@ -268,9 +268,9 @@
     $businessSchema = array_filter([
         '@context' => 'https://schema.org',
         '@type' => 'HairSalon',
-        '@id' => url('/').'#negocio',
+        '@id' => route('landing').'#negocio',
         'name' => $brandName,
-        'url' => url('/'),
+        'url' => route('landing'),
         'logo' => $logoUrl,
         'image' => [asset('images/og-image.jpg'), $logoUrl],
         'description' => $siteSettings['footer_description'] ?? '',

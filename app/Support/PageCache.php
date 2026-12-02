@@ -63,8 +63,9 @@ final class PageCache
             return null;
         }
 
-        foreach (self::BYPASS_COOKIES as $cookie) {
-            if ($request->cookies->has($cookie)) {
+        foreach (array_merge(self::BYPASS_COOKIES, [(string) config('session.cookie')]) as $cookie) {
+            if ($cookie !== '' && $request->cookies->has($cookie)) {
+                // Una sesión puede fijar otro negocio (URL corta/QR): su página no puede venir de la copia del negocio por defecto.
                 return null;
             }
         }

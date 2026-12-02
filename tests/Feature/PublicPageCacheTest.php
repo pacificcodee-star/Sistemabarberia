@@ -28,11 +28,11 @@ class PublicPageCacheTest extends TestCase
 
     public function test_la_segunda_visita_anonima_sale_de_la_cache_sin_sesion_ni_token(): void
     {
-        $this->get('/')->assertOk()->assertHeader('X-Page-Cache', 'MISS');
+        $this->get('/inicio')->assertOk()->assertHeader('X-Page-Cache', 'MISS');
         $this->assertFileExists(PageCache::directory().'/index.html');
         $this->assertStringContainsString('<meta name="csrf-token" content="">', file_get_contents(PageCache::directory().'/index.html'));
 
-        $hit = $this->get('/')->assertOk()->assertHeader('X-Page-Cache', 'HIT');
+        $hit = $this->get('/inicio')->assertOk()->assertHeader('X-Page-Cache', 'HIT');
         $this->assertSame([], $hit->headers->getCookies(), 'Una copia de la caché no crea sesión ni cookies.');
         $this->assertStringContainsString('<meta name="csrf-token" content="">', $hit->getContent());
     }

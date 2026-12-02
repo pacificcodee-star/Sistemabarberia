@@ -2,12 +2,16 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToBusiness;
+
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class BarberUnavailability extends Model
 {
+    use BelongsToBusiness;
+
     public const WEEKDAYS = [
         1 => 'Lunes',
         2 => 'Martes',

@@ -15,7 +15,7 @@ class PublicReviewsTest extends TestCase
     {
         Review::create(['client_name' => 'Pendiente', 'rating' => 5, 'comment' => 'Todavía no aprobada.', 'approved' => false]);
 
-        $this->get('/')->assertOk()->assertDontSee('cx-proof', false)->assertDontSee('Todavía no aprobada.');
+        $this->get('/inicio')->assertOk()->assertDontSee('cx-proof', false)->assertDontSee('Todavía no aprobada.');
         $this->get('/resenas')->assertOk()->assertDontSee('class="rv-score"', false)->assertSee('¿Te atendimos');
     }
 
@@ -25,7 +25,7 @@ class PublicReviewsTest extends TestCase
             ->assertDontSee('<form', false)
             ->assertDontSee('Enviar mi opinión')
             ->assertSee('te escribimos por WhatsApp');
-        $this->get('/')->assertDontSee('dejar la tuya');
+        $this->get('/inicio')->assertDontSee('dejar la tuya');
 
         $this->post('/resenas', ['client_name' => 'Andrea', 'rating' => 4, 'comment' => 'Excelente corte y muy buena atención.'])
             ->assertStatus(405);
@@ -38,7 +38,7 @@ class PublicReviewsTest extends TestCase
         Review::create(['client_name' => 'Cuatro', 'rating' => 4, 'comment' => 'Opinión de cuatro estrellas.', 'approved' => true]);
         Review::create(['client_name' => 'Tres', 'rating' => 3, 'comment' => 'Opinión de tres estrellas.', 'approved' => true]);
 
-        foreach (['/', '/resenas'] as $url) {
+        foreach (['/inicio', '/resenas'] as $url) {
             $this->get($url)->assertOk()
                 ->assertSee('Opinión de cinco estrellas.')
                 ->assertSee('Opinión de cuatro estrellas.')
@@ -52,7 +52,7 @@ class PublicReviewsTest extends TestCase
     {
         Review::create(['client_name' => 'Dos', 'rating' => 2, 'comment' => 'Opinión de dos estrellas.', 'approved' => true]);
 
-        $this->get('/')->assertOk()->assertDontSee('cx-proof', false)->assertDontSee('Opinión de dos estrellas.');
+        $this->get('/inicio')->assertOk()->assertDontSee('cx-proof', false)->assertDontSee('Opinión de dos estrellas.');
         $this->get('/resenas')->assertOk()->assertDontSee('class="rv-score"', false)->assertDontSee('Opinión de dos estrellas.');
     }
 
@@ -60,7 +60,7 @@ class PublicReviewsTest extends TestCase
     {
         Review::create(['client_name' => 'Andrea', 'rating' => 4, 'comment' => 'Excelente corte y muy buena atención.', 'approved' => true]);
 
-        $this->get('/')->assertOk()->assertSee('Excelente corte y muy buena atención.')->assertSee('Andrea');
+        $this->get('/inicio')->assertOk()->assertSee('Excelente corte y muy buena atención.')->assertSee('Andrea');
         $this->get('/resenas')->assertOk()->assertSee('Excelente corte y muy buena atención.');
     }
 

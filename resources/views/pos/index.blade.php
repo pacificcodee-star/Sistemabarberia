@@ -78,6 +78,10 @@
                                 <input type="text" name="client_name" value="{{ old('client_name') }}" class="form-control" placeholder="Opcional">
                             </div>
                             <div class="col-md-6">
+                                <label class="form-label fw-semibold" for="posPhone">Celular del cliente <span class="optional">(opcional)</span></label>
+                                <input type="tel" name="client_phone" id="posPhone" value="{{ old('client_phone') }}" class="form-control" maxlength="30" autocomplete="tel" inputmode="tel" placeholder="Ej. 300 123 4567">
+                            </div>
+                            <div class="col-md-6">
                                 <label class="form-label fw-semibold">Fecha y hora</label>
                                 <input type="datetime-local" name="sold_at" value="{{ old('sold_at', now()->format('Y-m-d\TH:i')) }}" class="form-control">
                             </div>

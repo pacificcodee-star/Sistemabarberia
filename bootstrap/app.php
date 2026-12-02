@@ -2,7 +2,11 @@
 
 use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\BlockPhonesFromPanel;
+use App\Http\Middleware\EnsureBusinessActive;
+use App\Http\Middleware\EnsureBusinessModuleEnabled;
 use App\Http\Middleware\EnsureUserIsAdmin;
+use App\Http\Middleware\EnsureUserIsRoot;
+use App\Http\Middleware\ResolveBusinessContext;
 use App\Http\Middleware\ForceHttps;
 use App\Http\Middleware\PublicPageCache;
 use App\Http\Middleware\RevalidatePublicContent;
@@ -38,9 +42,13 @@ return Application::configure(basePath: dirname(__DIR__))
         // Páginas públicas ya armadas para visitantes anónimos: se responden antes de abrir la sesión
         // (sin consultas ni escrituras en la base de datos). Ver App\Support\PageCache.
         $middleware->web(prepend: [PublicPageCache::class]);
+        // Contexto y vigencia del negocio: corre para todo el sitio, salvo las rutas exentas del propio middleware.
+        $middleware->web(append: [ResolveBusinessContext::class, EnsureBusinessActive::class]);
 
         $middleware->alias([
             'admin' => EnsureUserIsAdmin::class,
+            'root' => EnsureUserIsRoot::class,
+            'business-module' => EnsureBusinessModuleEnabled::class,
             // Cada visita pública consulta el servidor, sin copias viejas del navegador.
             'public-fresh' => RevalidatePublicContent::class,
             // El panel solo se usa en computadores y tablets; los celulares ven un aviso.

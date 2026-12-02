@@ -8,6 +8,7 @@ use App\Services\ClientBookingActions;
 use App\Services\TurnQueueService;
 use App\Support\AttendanceConfirmation;
 use App\Support\ClientServiceAccess;
+use App\Support\ClientServiceHistory;
 use App\Support\ServiceTimeline;
 use App\Support\WhatsAppHistoryLink;
 use Illuminate\Http\Request;
@@ -24,7 +25,7 @@ class MyServicesController extends Controller
         return redirect()->route('my-services.index')->header('Referrer-Policy', 'no-referrer')->header('Cache-Control', 'private, no-store');
     }
 
-    public function index(Request $request, TurnQueueService $queue, ServiceTimeline $timeline)
+    public function index(Request $request, TurnQueueService $queue, ServiceTimeline $timeline, ClientServiceHistory $history)
     {
         $now = now();
         $appointments = ClientServiceAccess::owned($request, 'cita')->with(['barber', 'service', 'completionEvent'])
@@ -58,14 +59,18 @@ class MyServicesController extends Controller
         }
 
         $activeCitas = $activeAppointments->reverse();
+        $sales = $history->sales($request);
         $hasActive = $activeCitas->isNotEmpty() || $activeTurns->isNotEmpty();
-        $hasHistory = $historyAppointments->isNotEmpty() || $historyTurns->isNotEmpty();
-        $defaultTab = ! $hasActive && $hasHistory ? 'historial' : 'activos';
+        $hasHistory = $historyAppointments->isNotEmpty() || $historyTurns->isNotEmpty() || $sales->isNotEmpty();
+        $requestedTab = $request->query('tab');
+        $defaultTab = in_array($requestedTab, ['activos', 'historial'], true)
+            ? $requestedTab
+            : (! $hasActive && $hasHistory ? 'historial' : 'activos');
         $template = $request->header('X-Service-List') ? 'public.partials.my-services-list' : 'public.my-services';
 
         return response()->view($template, compact(
-            'activeCitas', 'activeTurns', 'historyAppointments', 'historyTurns', 'estimates', 'hasActive', 'hasHistory', 'defaultTab',
-            'timelines', 'now'
+            'activeCitas', 'activeTurns', 'historyAppointments', 'historyTurns', 'sales',
+            'estimates', 'hasActive', 'hasHistory', 'defaultTab', 'timelines', 'now'
         ))
             ->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer')->header('X-Robots-Tag', 'noindex, nofollow');
     }

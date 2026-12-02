@@ -38,6 +38,11 @@
                                 <input type="text" name="client_name" value="{{ old('client_name') }}" class="form-control" placeholder="Cliente ocasional">
                             </div>
                             <div class="col-md-6">
+                                <label class="form-label fw-semibold" for="salePhone">Celular del cliente <span class="optional">(opcional)</span></label>
+                                <input type="tel" name="client_phone" id="salePhone" value="{{ old('client_phone') }}" class="form-control" maxlength="30" autocomplete="tel" inputmode="tel" placeholder="Ej. 300 123 4567">
+                                <div class="form-text">Con este número el cliente podrá encontrar el servicio en «Mis servicios».</div>
+                            </div>
+                            <div class="col-md-6">
                                 <label class="form-label fw-semibold">Método de pago <span class="text-danger">*</span></label>
                                 <select name="payment_method" class="form-select" required>
                                     @foreach(\App\Models\Sale::PAYMENT_METHODS as $key => $label)

@@ -2,11 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToBusiness;
+
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class CommissionPayment extends Model
 {
+    use BelongsToBusiness;
+
     protected $fillable = [
         'barber_id',
         'registered_by',

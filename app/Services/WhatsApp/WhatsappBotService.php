@@ -21,6 +21,7 @@ use App\Services\TurnService;
 use App\Services\WhatsAppService;
 use App\Support\AppointmentMessages;
 use App\Support\AttendanceConfirmation;
+use App\Models\GuestVisitor;
 use App\Support\ClientServiceAccess;
 use App\Support\Pii;
 use App\Support\WhatsAppHistoryLink;
@@ -2572,9 +2573,25 @@ class WhatsappBotService
     // Confirmaciones del cliente
     // ------------------------------------------------------------------------------------------
 
+    /** El teléfono del remitente, no su nombre visible, es la prueba para cargar el historial. */
+    private function linkConfirmedPhone(WhatsAppConversation $conversation, Appointment|Turn $subject): void
+    {
+        $phone = $conversation->realPhone();
+        if ($phone === '') {
+            return;
+        }
+
+        if (GuestVisitor::normalizePhone($phone) === GuestVisitor::normalizePhone((string) $subject->client_phone)) {
+            ClientServiceAccess::linkVerifiedPhone($subject, $phone);
+        }
+    }
+
     private function confirmAppointment(WhatsAppConversation $conversation, Appointment $appointment): string
     {
         $wasPending = $appointment->status !== 'confirmada';
+
+        // Confirmación desde el número real de WhatsApp: habilita el historial de ese celular.
+        $this->linkConfirmedPhone($conversation, $appointment);
 
         // Asistencia confirmada: ya no se cancela por falta de confirmación y al terminar queda como atendida.
         AttendanceConfirmation::mark($appointment);
@@ -2614,6 +2631,7 @@ class WhatsappBotService
         }
 
         $turn->load(['barber', 'service']);
+        $this->linkConfirmedPhone($conversation, $turn);
         AttendanceConfirmation::mark($turn); // ya no se cancela por falta de confirmación
 
         StaffNotification::record(

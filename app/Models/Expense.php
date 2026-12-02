@@ -2,11 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToBusiness;
+
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Expense extends Model
 {
+    use BelongsToBusiness;
+
     public const CATEGORIES = [
         'arriendo' => 'Arriendo',
         'servicios_publicos' => 'Servicios públicos',

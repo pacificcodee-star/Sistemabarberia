@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\AuditLog;
+use App\Support\BusinessContext;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -32,7 +33,9 @@ class PasswordResetController extends Controller
     {
         $data = $request->validate(['email' => ['required', 'email', 'max:150']]);
 
-        $status = Password::sendResetLink(['email' => $data['email'], 'role' => 'admin', 'active' => true]);
+        $status = \App\Support\BusinessContext::bypass(
+            fn () => Password::sendResetLink(['email' => $data['email'], 'role' => 'admin', 'active' => true])
+        );
         Log::notice('auth.recuperacion_solicitada', ['resultado' => $status]);
 
         return back()->with('status', self::SENT_MESSAGE);
@@ -53,18 +56,20 @@ class PasswordResetController extends Controller
             'password.confirmed' => 'Las dos contraseñas no coinciden.',
         ]);
 
-        $status = Password::reset(
-            ['email' => $data['email'], 'password' => $data['password'], 'password_confirmation' => $request->input('password_confirmation'), 'token' => $data['token'], 'role' => 'admin', 'active' => true],
-            function (User $user, string $password) {
-                $user->forceFill(['password' => $password, 'remember_token' => Str::random(60)])->save();
-                // Fuera todas las sesiones abiertas de esa cuenta (por si alguien más la usaba).
-                if (config('session.driver') === 'database') {
-                    DB::table(config('session.table', 'sessions'))->where('user_id', $user->getKey())->delete();
+        $status = BusinessContext::bypass(function () use ($data, $request): string {
+            return Password::reset(
+                ['email' => $data['email'], 'password' => $data['password'], 'password_confirmation' => $request->input('password_confirmation'), 'token' => $data['token'], 'role' => 'admin', 'active' => true],
+                function (User $user, string $password) {
+                    $user->forceFill(['password' => $password, 'remember_token' => Str::random(60)])->save();
+                    // Fuera todas las sesiones abiertas de esa cuenta (por si alguien más la usaba).
+                    if (config('session.driver') === 'database') {
+                        DB::table(config('session.table', 'sessions'))->where('user_id', $user->getKey())->delete();
+                    }
+                    event(new PasswordReset($user));
+                    AuditLog::record('auth.contrasena_cambiada', $user);
                 }
-                event(new PasswordReset($user));
-                AuditLog::record('auth.contrasena_cambiada', $user);
-            }
-        );
+            );
+        });
 
         if ($status !== Password::PASSWORD_RESET) {
             Log::notice('auth.recuperacion_rechazada', ['resultado' => $status]);

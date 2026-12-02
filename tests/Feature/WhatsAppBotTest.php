@@ -16,6 +16,7 @@ use App\Services\WhatsApp\BookingMessenger;
 use App\Services\WhatsApp\WhatsappBotService;
 use App\Services\WhatsApp\WhatsAppInbox;
 use App\Services\WhatsAppService;
+use App\Support\BusinessContext;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory;
@@ -892,7 +893,9 @@ class WhatsAppBotTest extends TestCase
         $admin = User::factory()->create(['role' => 'admin', 'active' => true]);
         $conversation = WhatsAppConversation::create(['phone' => '573001234567', 'jid' => '573001234567@s.whatsapp.net']);
 
+        // insert() no dispara los eventos del modelo: el negocio se indica explícitamente.
         WhatsAppMessage::insert(array_map(fn ($number) => [
+            'business_id' => BusinessContext::idOrFail(),
             'conversation_id' => $conversation->id,
             'direction' => WhatsAppMessage::DIRECTION_IN,
             'type' => 'text',

@@ -2,10 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToBusiness;
+
 use Illuminate\Database\Eloquent\Model;
 
 class PosProduct extends Model
 {
+    use BelongsToBusiness;
+
     protected $fillable = [
         'name',
         'reference',

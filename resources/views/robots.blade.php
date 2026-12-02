@@ -3,6 +3,7 @@ Allow: /
 Disallow: /login
 Disallow: /logout
 Disallow: /dashboard
+Disallow: /n/
 Disallow: /seguimiento/
 Disallow: /encuesta/
 Disallow: /reservar/horarios

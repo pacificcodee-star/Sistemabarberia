@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Service;
 use App\Models\Turn;
 use App\Models\User;
+use App\Support\BusinessContext;
 use App\Services\WhatsApp\BookingMessenger;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -46,17 +47,19 @@ class TurnService
 
             // Contador por fecha: la numeración reinicia sola cada día y no se repite aunque lleguen
             // varias solicitudes a la vez (la fila del contador queda bloqueada dentro de la transacción).
+            $businessId = BusinessContext::idOrFail();
             DB::table('turn_sequences')->insertOrIgnore([
+                'business_id' => $businessId,
                 'turn_date' => $date,
                 'last_number' => 0,
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
-            $lastSequence = (int) DB::table('turn_sequences')->where('turn_date', $date)->lockForUpdate()->value('last_number');
+            $lastSequence = (int) DB::table('turn_sequences')->where('business_id', $businessId)->where('turn_date', $date)->lockForUpdate()->value('last_number');
             $lastTurn = (int) Turn::query()->where('turn_date', $date)->max('turn_number');
             $nextNumber = max($lastSequence, $lastTurn) + 1;
 
-            DB::table('turn_sequences')->where('turn_date', $date)->update([
+            DB::table('turn_sequences')->where('business_id', $businessId)->where('turn_date', $date)->update([
                 'last_number' => $nextNumber,
                 'updated_at' => now(),
             ]);

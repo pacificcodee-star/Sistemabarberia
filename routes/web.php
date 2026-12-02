@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\AvailabilityController;
 use App\Http\Controllers\BarberController;
+use App\Http\Controllers\BusinessAccessController;
 use App\Http\Controllers\CashSessionController;
 use App\Http\Controllers\ClientErrorController;
 use App\Http\Controllers\CommissionController;
@@ -17,6 +18,7 @@ use App\Http\Controllers\MyServicesController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\PublicBookingController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\RootController;
 use App\Http\Controllers\SaleController;
 use App\Http\Controllers\ServiceController;
 use App\Http\Controllers\SiteSettingController;
@@ -31,13 +33,27 @@ use App\Http\Controllers\WhatsAppChatController;
 use App\Http\Controllers\WhatsAppController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', [LandingController::class, 'index'])->middleware('public-fresh')->name('landing');
+// La raíz promociona Turniqo; cada módulo tiene su propia pestaña con URL estable.
+// El inicio del negocio registrado vive en /inicio y cada negocio en su propio sub-enlace.
+Route::get('/', [LandingController::class, 'promo'])->middleware('public-fresh')->name('pacificode.promo');
+Route::get('/sistema/{tab}', [LandingController::class, 'promoTab'])
+    ->whereIn('tab', ['servicios', 'membresias', 'mision-vision', 'contacto'])
+    ->middleware('public-fresh')->name('pacificode.promo.tab');
+Route::get('/inicio', [LandingController::class, 'index'])->middleware('public-fresh')->name('landing');
 Route::get('/sitemap.xml', function () {
     return response()->view('sitemap')->header('Content-Type', 'application/xml; charset=UTF-8');
 })->name('sitemap');
 Route::get('/robots.txt', function () {
     return response()->view('robots')->header('Content-Type', 'text/plain; charset=UTF-8');
 })->name('robots');
+
+// Entradas antiguas: solo redirigen al sub-enlace definitivo (/{slug}) sin fijar la sesión aquí.
+Route::get('/n/{business:slug}', [BusinessAccessController::class, 'legacyShort'])
+    ->where('business', '[a-z0-9]+(?:-[a-z0-9]+)*')->name('business.short.legacy');
+Route::get('/n/{business:slug}/qr', [BusinessAccessController::class, 'legacyQr'])
+    ->where('business', '[a-z0-9]+(?:-[a-z0-9]+)*')->name('business.qr.legacy');
+Route::get('/acceso-suspendido/{business:slug}', [BusinessAccessController::class, 'blocked'])
+    ->where('business', '[a-z0-9]+(?:-[a-z0-9]+)*')->name('business.blocked');
 
 // Límite de peticiones por ruta: el throttle inline de Laravel se identifica sólo por IP, sin la
 // ruta, así que todas compartirían un mismo contador. Por eso cada ruta lleva su nombre como
@@ -162,7 +178,24 @@ Route::middleware('panel-desktop')->group(function () {
 });
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
 
-Route::middleware(['panel-desktop', 'auth'])->group(function () {
+// Panel del usuario root: no pertenece a ningún negocio y administra todos desde aquí.
+Route::middleware(['auth', 'root'])->prefix('root')->name('root.')->controller(RootController::class)->group(function () {
+    Route::get('/', 'index')->name('dashboard');
+    Route::get('/membresias', 'memberships')->name('memberships.index');
+    Route::get('/membresias/crear', 'membershipCreate')->name('memberships.create');
+    Route::post('/membresias', 'membershipStore')->name('memberships.store');
+    Route::get('/membresias/{plan}/editar', 'membershipEdit')->name('memberships.edit');
+    Route::put('/membresias/{plan}', 'membershipUpdate')->name('memberships.update');
+    Route::delete('/membresias/{plan}', 'membershipDestroy')->name('memberships.destroy');
+    Route::get('/negocios/crear', 'create')->name('businesses.create');
+    Route::post('/negocios', 'store')->name('businesses.store');
+    Route::get('/negocios/{business}/editar', 'edit')->name('businesses.edit');
+    Route::put('/negocios/{business}', 'update')->name('businesses.update');
+    Route::post('/negocios/{business}/renovar', 'renew')->name('businesses.renew');
+    Route::post('/negocios/{business}/estado', 'toggle')->name('businesses.toggle');
+});
+
+Route::middleware(['panel-desktop', 'auth', 'business-module'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::post('/staff/push', [StaffPushController::class, 'store'])->middleware('throttle:20,1,staff.push.store')->name('staff.push.store');
     Route::delete('/staff/push', [StaffPushController::class, 'destroy'])->middleware('throttle:20,1,staff.push.destroy')->name('staff.push.destroy');
@@ -262,3 +295,10 @@ Route::middleware(['panel-desktop', 'auth'])->group(function () {
         Route::delete('/whatsapp/chat/{conversation}', [WhatsAppChatController::class, 'destroy'])->name('whatsapp.chat.destroy');
     });
 });
+
+// Sub-enlaces públicos de los negocios registrados. Van al final para no capturar las rutas fijas
+// (root, reservas, legales, panel…). El slug coincide con el permitido en el formulario del root.
+Route::get('/{business:slug}', [BusinessAccessController::class, 'short'])
+    ->where('business', '[a-z0-9]+(?:-[a-z0-9]+)*')->name('business.short');
+Route::get('/{business:slug}/qr', [BusinessAccessController::class, 'qr'])
+    ->where('business', '[a-z0-9]+(?:-[a-z0-9]+)*')->name('business.qr');
